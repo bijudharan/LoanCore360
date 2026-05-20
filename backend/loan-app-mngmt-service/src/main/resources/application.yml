@@ -1,0 +1,163 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: loancore360-m22
+
+  profiles:
+    active: local                    # ✅ must be directly under spring
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/${DB_NAME}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 20MB
+  cloud:
+    openfeign:
+      client:
+        config:
+          identity-service:        # ← already there
+            connectTimeout: 5000
+            readTimeout: 5000
+          product-service:         # ← ADD THIS
+            connectTimeout: 5000
+            readTimeout: 5000
+          loan-app-mngmt-service:  # ← ADD THIS (needed for Chain 1)
+            connectTimeout: 5000
+            readTimeout: 5000
+            loggerLevel: FULL
+          notification-service:
+            connectTimeout: 5000
+            readTimeout: 5000
+            loggerLevel: FULL
+
+
+# ──────────────────────────────────────────────
+# Eureka
+# ──────────────────────────────────────────────
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+# ──────────────────────────────────────────────
+# Actuator
+# ──────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  health:
+    circuitbreakers:
+      enabled: true
+    db:
+      enabled: true
+    diskspace:
+      enabled: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: LoanCore360 Loan Origination Microservice
+    version: 1.0.0
+
+# ──────────────────────────────────────────────
+# Resilience4j
+# ──────────────────────────────────────────────
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        wait-duration-in-open-state: 10s
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 3s
+        slow-call-rate-threshold: 80
+        event-consumer-buffer-size: 10
+        ignore-exceptions: # ← ADD THIS BLOCK
+          - com.loancore360.m22.exception.ResourceNotFoundException
+          - com.loancore360.m22.exception.BusinessException
+    instances:
+      customerService:
+        base-config: default
+        enabled: false
+      loanApplicationService:
+        base-config: default
+        enabled: false
+      loanDocumentService:
+        base-config: default
+        enabled: false
+      productServiceCB:              # ← ADD THIS
+        base-config: default
+        enabled: false               # disabled for now, enable in production
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 1s
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+    instances:
+      customerService:
+        base-config: default
+        enabled: false
+      loanApplicationService:
+        base-config: default
+        enabled: false
+      loanDocumentService:
+        base-config: default
+        enabled: false
+
+# ──────────────────────────────────────────────
+# File Storage
+# ──────────────────────────────────────────────
+file:
+  upload-dir: uploads/documents
+
+# ──────────────────────────────────────────────
+# Swagger / OpenAPI
+# ──────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+jwt:
+  secret: ${JWT_SECRET}

@@ -1,0 +1,14 @@
+package com.loancore360.m22.constant;
+
+public enum DocumentType {
+    IDENTITY_PROOF,
+    ADDRESS_PROOF,
+    INCOME_PROOF,
+    BANK_STATEMENT,
+    PROPERTY_DOCUMENT,
+    BUSINESS_DOCUMENT,
+    COLLATERAL_DOCUMENT,
+    PHOTOGRAPH,
+    SIGNATURE,
+    OTHER
+}
